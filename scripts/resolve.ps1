@@ -140,26 +140,26 @@ function Resolve-PartialVersion([string]$Prefix) {
 
 $tag = ''
 $channel = ''
-$cachekey = ''
+$shortCacheKey = ''
 
 if ($rawVersion -eq 'stable' -or $rawVersion -eq 'latest') {
     $channel = 'stable'
     $tag = Resolve-LatestStable
-    $cachekey = $tag
+    $shortCacheKey = $tag
 } elseif ($rawVersion -eq 'nightly') {
     $channel = 'nightly'
     $tag = 'nightly'
-    $cachekey = Resolve-NightlyCacheKey
+    $shortCacheKey = Resolve-NightlyCacheKey
 } elseif ($rawVersion -match '^v?\d+\.\d+\.\d+([+-][0-9A-Za-z.-]+)?$') {
     # Exact version: zero network calls required to resolve.
     $channel = 'stable'
     $tag = if ($rawVersion.StartsWith('v')) { $rawVersion } else { "v$rawVersion" }
-    $cachekey = $tag
+    $shortCacheKey = $tag
 } elseif ($rawVersion -match '^v?\d+(\.\d+)?$') {
     $channel = 'stable'
     $prefix = $rawVersion -replace '^v', ''
     $tag = Resolve-PartialVersion $prefix
-    $cachekey = $tag
+    $shortCacheKey = $tag
 } else {
     Fail "invalid version '$rawVersion'. Expected 'stable', 'nightly', a partial version (e.g. '0.8'), or a release tag (e.g. 'v0.9.0' or '0.9.0')."
 }
@@ -187,14 +187,14 @@ $toolCache = if ($env:RUNNER_TOOL_CACHE) {
 } else {
     [IO.Path]::GetTempPath()
 }
-$installDir = Join-Path (Join-Path (Join-Path $toolCache 'nsh') $cachekey) $platform
+$installDir = Join-Path (Join-Path (Join-Path $toolCache 'nsh') $shortCacheKey) $platform
 
 if ($componentsKey) {
-    $cacheKey = "setup-nsh-$platform@$cachekey@c:$componentsKey"
-    $cacheRestoreKey = "setup-nsh-$platform@$cachekey@"
+    $fullCacheKey = "setup-nsh-$platform@$shortCacheKey@c:$componentsKey"
+    $restoreCacheKey = "setup-nsh-$platform@$shortCacheKey@"
 } else {
-    $cacheKey = "setup-nsh-$platform@$cachekey@base"
-    $cacheRestoreKey = ''
+    $fullCacheKey = "setup-nsh-$platform@$shortCacheKey@base"
+    $restoreCacheKey = ''
 }
 
 # 5. Check for an existing complete local installation
@@ -212,15 +212,15 @@ if (Test-Path -Path $nshExe -PathType Leaf) {
 }
 
 $compSuffix = if ($normalizedComponents) { ", components=$normalizedComponents" } else { '' }
-Write-Host "Resolved NSH $tag ($channel, $platform, cachekey=$cachekey$compSuffix)"
+Write-Host "Resolved NSH $tag ($channel, $platform, cachekey=$shortCacheKey$compSuffix)"
 
 Emit-Output 'tag' $tag
 Emit-Output 'channel' $channel
 Emit-Output 'platform' $platform
 Emit-Output 'asset' $asset
-Emit-Output 'cachekey' $cachekey
+Emit-Output 'cachekey' $shortCacheKey
 Emit-Output 'install-dir' $installDir
 Emit-Output 'components' $normalizedComponents
-Emit-Output 'cache-key' $cacheKey
-Emit-Output 'cache-restore-key' $cacheRestoreKey
+Emit-Output 'cache-key' $fullCacheKey
+Emit-Output 'cache-restore-key' $restoreCacheKey
 Emit-Output 'local-hit' $localHit

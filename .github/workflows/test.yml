@@ -50,6 +50,7 @@ jobs:
             ""|stable)
               test "$OUT_CHANNEL" = "stable"
               [[ "$OUT_TAG" == v* ]]
+              test "$OUT_CACHEKEY" = "$OUT_TAG"
               ;;
             nightly)
               test "$OUT_CHANNEL" = "nightly"
@@ -61,11 +62,13 @@ jobs:
               test "$OUT_CHANNEL" = "stable"
               test "$OUT_TAG" = "v0.9.0"
               test "$OUT_VERSION" = "0.9.0"
+              test "$OUT_CACHEKEY" = "v0.9.0"
               ;;
             0.8)
               test "$OUT_CHANNEL" = "stable"
               [[ "$OUT_TAG" == v0.8.* ]]
               [[ "$OUT_VERSION" == 0.8.* ]]
+              test "$OUT_CACHEKEY" = "$OUT_TAG"
               ;;
           esac
 
