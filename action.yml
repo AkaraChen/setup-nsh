@@ -1,0 +1,115 @@
+name: Setup NSH
+author: Native Shell
+description: Install the Native Shell (nsh) CLI and runtimes with caching
+branding:
+  icon: terminal
+  color: gray-dark
+
+inputs:
+  version:
+    description: >-
+      NSH version or channel to install: `stable` (default, latest release),
+      `nightly` (latest nightly build of main), a partial version such as
+      `0.8`, or an exact release tag such as `v0.9.0` or `0.9.0`.
+    required: false
+  components:
+    description: >-
+      Comma- or whitespace-separated list of NSH components to install via
+      `nsh component add` (e.g., `android, web`, `ios`, `gpui`, `tui`).
+    required: false
+    default: ""
+  cache:
+    description: >-
+      Cache the installed NSH distribution and components across workflow runs.
+    required: false
+    default: "true"
+  token:
+    description: >-
+      GitHub token used when resolving partial versions (e.g., `0.8`) via the
+      GitHub API. Not needed for `stable`, `nightly`, or exact versions.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  version:
+    description: Installed NSH version (e.g., `0.9.0`)
+    value: ${{ steps.install-unix.outputs.version || steps.install-windows.outputs.version }}
+  nsh-version:
+    description: Full version string reported by `nsh --version`
+    value: ${{ steps.install-unix.outputs.nsh-version || steps.install-windows.outputs.nsh-version }}
+  tag:
+    description: Resolved GitHub release tag (e.g., `v0.9.0` or `nightly`)
+    value: ${{ steps.resolve-unix.outputs.tag || steps.resolve-windows.outputs.tag }}
+  channel:
+    description: Resolved release channel (`stable` or `nightly`)
+    value: ${{ steps.resolve-unix.outputs.channel || steps.resolve-windows.outputs.channel }}
+  cachekey:
+    description: Short build identifier suitable for custom cache keys (e.g., `v0.9.0` or `nightly-20261210-79cdf20`)
+    value: ${{ steps.resolve-unix.outputs.cachekey || steps.resolve-windows.outputs.cachekey }}
+  cache-hit:
+    description: Whether the NSH installation was restored from cache (`true` or `false`)
+    value: ${{ steps.install-unix.outputs.cache-hit || steps.install-windows.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - id: resolve-unix
+      name: Resolve NSH version
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        NSH_INPUT_VERSION: ${{ inputs.version }}
+        NSH_INPUT_COMPONENTS: ${{ inputs.components }}
+        NSH_ACTION_REF: ${{ github.action_ref }}
+        NSH_GITHUB_TOKEN: ${{ inputs.token }}
+      run: bash "${{ github.action_path }}/scripts/resolve.sh"
+
+    - id: resolve-windows
+      name: Resolve NSH version
+      if: runner.os == 'Windows'
+      shell: powershell
+      env:
+        NSH_INPUT_VERSION: ${{ inputs.version }}
+        NSH_INPUT_COMPONENTS: ${{ inputs.components }}
+        NSH_ACTION_REF: ${{ github.action_ref }}
+        NSH_GITHUB_TOKEN: ${{ inputs.token }}
+      run: '& "${{ github.action_path }}\scripts\resolve.ps1"'
+
+    - id: cache
+      name: Cache NSH distribution
+      if: >-
+        inputs.cache == 'true' &&
+        (steps.resolve-unix.outputs.local-hit || steps.resolve-windows.outputs.local-hit) != 'true'
+      uses: actions/cache@v6
+      with:
+        path: ${{ steps.resolve-unix.outputs.install-dir || steps.resolve-windows.outputs.install-dir }}
+        key: ${{ steps.resolve-unix.outputs.cache-key || steps.resolve-windows.outputs.cache-key }}
+        restore-keys: ${{ steps.resolve-unix.outputs.cache-restore-key || steps.resolve-windows.outputs.cache-restore-key }}
+
+    - id: install-unix
+      name: Install NSH
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        NSH_TAG: ${{ steps.resolve-unix.outputs.tag }}
+        NSH_PLATFORM: ${{ steps.resolve-unix.outputs.platform }}
+        NSH_ASSET: ${{ steps.resolve-unix.outputs.asset }}
+        NSH_INSTALL_DIR: ${{ steps.resolve-unix.outputs.install-dir }}
+        NSH_COMPONENTS: ${{ steps.resolve-unix.outputs.components }}
+        NSH_LOCAL_HIT: ${{ steps.resolve-unix.outputs.local-hit }}
+        NSH_CACHE_HIT: ${{ steps.cache.outputs.cache-hit || 'false' }}
+      run: bash "${{ github.action_path }}/scripts/install.sh"
+
+    - id: install-windows
+      name: Install NSH
+      if: runner.os == 'Windows'
+      shell: powershell
+      env:
+        NSH_TAG: ${{ steps.resolve-windows.outputs.tag }}
+        NSH_PLATFORM: ${{ steps.resolve-windows.outputs.platform }}
+        NSH_ASSET: ${{ steps.resolve-windows.outputs.asset }}
+        NSH_INSTALL_DIR: ${{ steps.resolve-windows.outputs.install-dir }}
+        NSH_COMPONENTS: ${{ steps.resolve-windows.outputs.components }}
+        NSH_LOCAL_HIT: ${{ steps.resolve-windows.outputs.local-hit }}
+        NSH_CACHE_HIT: ${{ steps.cache.outputs.cache-hit || 'false' }}
+      run: '& "${{ github.action_path }}\scripts\install.ps1"'
